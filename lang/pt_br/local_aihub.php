@@ -23,7 +23,6 @@
  */
 
 defined('MOODLE_INTERNAL') || die();
-// phpcs:disable moodle.Files.LineLength
 
 $string['aihub:usepersonalkey'] = 'Usar uma chave de API de IA pessoal';
 $string['aihub:viewusage'] = 'Ver o uso de IA do site';
