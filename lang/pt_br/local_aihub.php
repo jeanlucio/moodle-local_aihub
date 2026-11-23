@@ -21,8 +21,9 @@
  * @copyright  2026 Jean Lúcio
  * @license    https://www.gnu.org/copyleft/gpl.html GNU GPL v3 or later
  */
-// phpcs:disable moodle.Files.LineLength
+
 defined('MOODLE_INTERNAL') || die();
+// phpcs:disable moodle.Files.LineLength
 
 $string['aihub:usepersonalkey'] = 'Usar uma chave de API de IA pessoal';
 $string['aihub:viewusage'] = 'Ver o uso de IA do site';
