@@ -1,0 +1,72 @@
+{{!
+    This file is part of Moodle - https://moodle.org/
+
+    Moodle is free software: you can redistribute it and/or modify
+    it under the terms of the GNU General Public License as published by
+    the Free Software Foundation, either version 3 of the License, or
+    (at your option) any later version.
+
+    Moodle is distributed in the hope that it will be useful,
+    but WITHOUT ANY WARRANTY; without even the implied warranty of
+    MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.  See the
+    GNU General Public License for more details.
+
+    You should have received a copy of the GNU General Public License
+    along with Moodle.  If not, see <https://www.gnu.org/licenses/>.
+}}
+{{!
+    @template local_aihub/admin_purgekeys
+
+    Administrator's page listing how many personal AI keys are saved, with the action that deletes
+    them all. It shows counts only, never teachers or keys.
+
+    Example context (json):
+    {
+        "rows": [
+            {"provider": "Gemini", "count": 3},
+            {"provider": "Groq", "count": 0}
+        ],
+        "has_keys": true,
+        "enabled": false,
+        "action_url": "#",
+        "settings_url": "#",
+        "sesskey": "12345"
+    }
+}}
+<p>{{#str}} purgekeys_intro, local_aihub {{/str}}</p>
+<p class="small">
+    {{#enabled}}{{#str}} purgekeys_state_on, local_aihub {{/str}}{{/enabled}}{{^enabled}}{{#str}} purgekeys_state_off, local_aihub {{/str}}{{/enabled}}
+    <a href="{{settings_url}}">{{#str}} purgekeys_settings_link, local_aihub {{/str}}</a>
+</p>
+
+<table class="table table-sm w-auto">
+    <thead>
+        <tr>
+            <th scope="col">{{#str}} purgekeys_col_provider, local_aihub {{/str}}</th>
+            <th scope="col" class="text-end">{{#str}} purgekeys_col_count, local_aihub {{/str}}</th>
+        </tr>
+    </thead>
+    <tbody>
+        {{#rows}}
+        <tr>
+            <td>{{provider}}</td>
+            <td class="text-end">{{count}}</td>
+        </tr>
+        {{/rows}}
+    </tbody>
+</table>
+
+{{#has_keys}}
+<form action="{{action_url}}" method="post">
+    <input type="hidden" name="sesskey" value="{{sesskey}}">
+    <input type="hidden" name="action" value="purge">
+    <div class="form-check mb-3">
+        <input type="checkbox" class="form-check-input" id="aihub-purgekeys-confirm" name="confirm" value="1">
+        <label class="form-check-label" for="aihub-purgekeys-confirm">{{#str}} purgekeys_confirm, local_aihub {{/str}}</label>
+    </div>
+    <button type="submit" class="btn btn-danger">{{#str}} purgekeys_purge, local_aihub {{/str}}</button>
+</form>
+{{/has_keys}}
+{{^has_keys}}
+<p>{{#str}} purgekeys_none, local_aihub {{/str}}</p>
+{{/has_keys}}

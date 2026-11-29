@@ -26,6 +26,7 @@ use advanced_testcase;
  * @copyright  2026 Jean Lúcio
  * @license    https://www.gnu.org/copyleft/gpl.html GNU GPL v3 or later
  * @covers     \local_aihub\local\keys
+ * @covers     \local_aihub\event\personal_keys_purged
  */
 final class keys_encryption_test extends advanced_testcase {
     /**
@@ -193,5 +194,69 @@ final class keys_encryption_test extends advanced_testcase {
             [secret::STATE_PLAIN => 1, secret::STATE_SEALED => 2, secret::STATE_UNREADABLE => 1],
             keys::storage_report()
         );
+    }
+
+    /**
+     * Personal keys are counted per provider, whatever their state.
+     */
+    public function test_count_personal_keys(): void {
+        $user = $this->getDataGenerator()->create_user();
+        $other = $this->getDataGenerator()->create_user();
+        keys::save_user_key(keys::PROVIDER_GEMINI, 'a', (int) $user->id);
+        keys::save_user_key(keys::PROVIDER_GEMINI, 'b', (int) $other->id);
+        set_user_preference('local_aihub_groq_key', secret::MARKER . 'sodium:broken', $other->id);
+
+        $this->assertSame(['gemini' => 2, 'groq' => 1, 'deepseek' => 0, 'openai' => 0], keys::count_personal_keys());
+    }
+
+    /**
+     * Deleting every personal key removes the keys, endpoints and models of every user, keeps the provider
+     * order and other plugins' preferences, logs the event, and reaches a request that loaded them earlier.
+     */
+    public function test_purge_personal_keys(): void {
+        global $DB, $USER;
+
+        $user = $this->getDataGenerator()->create_user();
+        $other = $this->getDataGenerator()->create_user();
+        keys::save_user_key(keys::PROVIDER_GEMINI, 'a', (int) $user->id);
+        keys::save_user_openai_url('https://example.com/v1', (int) $user->id);
+        keys::save_user_openai_model('model-x', (int) $user->id);
+        set_user_preference('local_aihub_groq_key', secret::MARKER . 'sodium:broken', $other->id);
+        set_user_preference('local_aihub_providerorder', 'groq,gemini', $user->id);
+        set_user_preference('block_playerhud_gemini_key', 'not-ours', $user->id);
+
+        $this->setUser($user);
+        $this->assertSame('a', keys::get_personal_key(keys::PROVIDER_GEMINI));
+        // A request that loaded the preferences more than two minutes ago, as a long one would have.
+        $USER->preference['_lastloaded'] = time() - 200;
+
+        $sink = $this->redirectEvents();
+        $this->assertSame(2, keys::purge_personal_keys());
+        $events = $sink->get_events();
+        $sink->close();
+
+        $names = array_merge(
+            array_map([keys::class, 'personal_key_name'], keys::providers()),
+            keys::PERSONAL_COMPANIONS
+        );
+        [$insql, $params] = $DB->get_in_or_equal($names);
+        $this->assertSame(0, $DB->count_records_select('user_preferences', "name $insql", $params));
+        $this->assertSame('groq,gemini', $this->stored_preference((int) $user->id, 'local_aihub_providerorder'));
+        $this->assertSame('not-ours', $this->stored_preference((int) $user->id, 'block_playerhud_gemini_key'));
+        $this->assertSame('', keys::get_personal_key(keys::PROVIDER_GEMINI));
+
+        $this->assertCount(1, $events);
+        $this->assertInstanceOf(\local_aihub\event\personal_keys_purged::class, $events[0]);
+        $this->assertSame(2, $events[0]->other['users']);
+    }
+
+    /**
+     * Nothing saved: nothing deleted, no event.
+     */
+    public function test_purge_personal_keys_with_nothing_saved(): void {
+        $sink = $this->redirectEvents();
+        $this->assertSame(0, keys::purge_personal_keys());
+        $this->assertCount(0, $sink->get_events());
+        $sink->close();
     }
 }

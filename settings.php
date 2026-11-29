@@ -47,6 +47,25 @@ if ($hassiteconfig) {
         1
     ));
 
+    // The saved personal keys are counted and deleted on a page of their own: settings.php must not query
+    // the database, and a destructive action does not belong in a form of settings.
+    $purgekeysurl = new moodle_url('/local/aihub/purgekeys.php');
+    $ADMIN->add('local_aihub_category', new admin_externalpage(
+        'local_aihub_purgekeys',
+        get_string('purgekeys_title', 'local_aihub'),
+        $purgekeysurl,
+        'moodle/site:config',
+        true
+    ));
+    $settings->add(new admin_setting_description(
+        'local_aihub/purgekeyslink',
+        '',
+        new lang_string(
+            'settings_purgekeys_link',
+            'local_aihub',
+            html_writer::link($purgekeysurl, get_string('purgekeys_title', 'local_aihub'))
+        )
+    ));
 
     // A change to the site's keys, endpoint or model may be what a failing provider needed, so the
     // memory of the site's failures starts over.

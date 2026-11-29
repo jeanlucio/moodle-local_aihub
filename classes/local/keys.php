@@ -51,6 +51,9 @@ class keys {
     /** @var string OpenAI-compatible provider identifier. */
     const PROVIDER_OPENAI = 'openai';
 
+    /** @var string[] The personal preferences that only make sense next to a key, removed with the keys. */
+    public const PERSONAL_COMPANIONS = ['local_aihub_openai_url', 'local_aihub_openai_model'];
+
     /**
      * Returns every provider, in the built-in order.
      *
@@ -501,5 +504,65 @@ class keys {
         }
 
         return $report;
+    }
+
+    /**
+     * Counts the saved personal keys, per provider.
+     *
+     * @return int[] Count keyed by provider, zero for a provider nobody saved a key for.
+     */
+    public static function count_personal_keys(): array {
+        global $DB;
+
+        $names = array_map([self::class, 'personal_key_name'], self::providers());
+        [$insql, $params] = $DB->get_in_or_equal($names, SQL_PARAMS_NAMED);
+        $rows = $DB->get_records_sql_menu(
+            "SELECT name, COUNT(1)
+               FROM {user_preferences}
+              WHERE name $insql
+           GROUP BY name",
+            $params
+        );
+
+        $counts = [];
+        foreach (self::providers() as $provider) {
+            $counts[$provider] = (int) ($rows[self::personal_key_name($provider)] ?? 0);
+        }
+
+        return $counts;
+    }
+
+    /**
+     * Deletes every saved personal key of every user, with the personal endpoint and model.
+     *
+     * Only the exact preference names are deleted, never a prefix: the same prefix also names the
+     * provider order. A new request reloads a user's preferences from the database, but a request
+     * already running keeps them in memory and only rechecks after two minutes, against the flag set
+     * here (check_user_preferences_loaded()).
+     *
+     * @return int The number of users whose personal keys were deleted.
+     */
+    public static function purge_personal_keys(): int {
+        global $DB;
+
+        $names = array_merge(array_map([self::class, 'personal_key_name'], self::providers()), self::PERSONAL_COMPANIONS);
+        [$insql, $params] = $DB->get_in_or_equal($names, SQL_PARAMS_NAMED);
+        $userids = $DB->get_fieldset_select('user_preferences', 'DISTINCT userid', "name $insql", $params);
+        if (!$userids) {
+            return 0;
+        }
+
+        $DB->delete_records_select('user_preferences', "name $insql", $params);
+        // One cache flag per user: core has no bulk form of this call.
+        foreach ($userids as $userid) {
+            mark_user_preferences_changed((int) $userid);
+        }
+
+        \local_aihub\event\personal_keys_purged::create([
+            'context' => \context_system::instance(),
+            'other' => ['users' => count($userids)],
+        ])->trigger();
+
+        return count($userids);
     }
 }
