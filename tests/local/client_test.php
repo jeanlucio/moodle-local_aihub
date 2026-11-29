@@ -1262,4 +1262,25 @@ final class client_test extends \advanced_testcase {
         $this->assertSame(200, $result['status']);
         $this->assertFalse($result['remember']);
     }
+
+    /**
+     * A personal key that cannot be decrypted is skipped: the request is served by the site key.
+     *
+     * @return void
+     */
+    public function test_unreadable_personal_key_falls_back_to_the_site_key(): void {
+        $this->resetAfterTest();
+        $this->setAdminUser();
+        set_config('enablepersonalkeys', 1, 'local_aihub');
+        set_user_preference('local_aihub_gemini_key', secret::MARKER . 'sodium:broken');
+        set_config('gemini_key', 'site-gemini', 'local_aihub');
+
+        $client = new mock_client();
+        $client->results['Gemini'] = ['success' => true, 'data' => 'ok', 'provider' => 'Gemini', 'model' => 'gemini'];
+
+        $result = $client->generate_text('', 'hello');
+
+        $this->assertTrue($result['success']);
+        $this->assertSame('site', $result['keysource']);
+    }
 }

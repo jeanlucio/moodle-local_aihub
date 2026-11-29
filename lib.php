@@ -58,3 +58,12 @@ function local_aihub_extend_navigation_user_settings(
         'local_aihub_mykeys'
     );
 }
+
+/**
+ * Adds the hub's checks to Site administration > Reports > Security checks.
+ *
+ * @return \core\check\check[]
+ */
+function local_aihub_security_checks(): array {
+    return [new \local_aihub\check\keys_encrypted()];
+}

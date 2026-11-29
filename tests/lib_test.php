@@ -34,6 +34,7 @@ use navigation_node;
  * @copyright  2026 Jean Lúcio
  * @license    https://www.gnu.org/copyleft/gpl.html GNU GPL v3 or later
  * @covers     ::local_aihub_extend_navigation_user_settings
+ * @covers     ::local_aihub_security_checks
  */
 final class lib_test extends advanced_testcase {
     /**
@@ -171,5 +172,17 @@ final class lib_test extends advanced_testcase {
         $this->setUser($student);
 
         $this->assertFalse($this->entry_added_for($student));
+    }
+
+    /**
+     * The security checks callback hands the key check to Site administration > Reports > Security checks.
+     *
+     * @return void
+     */
+    public function test_security_checks_include_the_key_check(): void {
+        $checks = local_aihub_security_checks();
+
+        $this->assertCount(1, $checks);
+        $this->assertInstanceOf(\local_aihub\check\keys_encrypted::class, $checks[0]);
     }
 }

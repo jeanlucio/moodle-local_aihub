@@ -161,4 +161,53 @@ final class db_upgrade_test extends advanced_testcase {
         $this->assertTrue(xmldb_local_aihub_upgrade(2026072100));
         $this->assertArrayHasKey('errormessage', $DB->get_columns(self::TABLE, false));
     }
+
+    /**
+     * The 2026112900 step encrypts the site and personal keys stored in plain text, through the real
+     * upgrade function, and running it again changes nothing.
+     *
+     * @return void
+     */
+    public function test_upgrade_encrypts_the_stored_keys(): void {
+        global $DB;
+
+        if (!\core\encryption::key_exists()) {
+            \core\encryption::create_key();
+        }
+        $user = $this->getDataGenerator()->create_user();
+        set_config('gemini_key', 'site-gemini', 'local_aihub');
+        set_user_preference('local_aihub_groq_key', 'user-groq', $user->id);
+
+        $this->set_current_version(2026102000);
+        xmldb_local_aihub_upgrade(2026102000);
+
+        $site = get_config('local_aihub', 'gemini_key');
+        $personal = $DB->get_field('user_preferences', 'value', ['userid' => $user->id, 'name' => 'local_aihub_groq_key']);
+        $this->assertSame('site-gemini', \local_aihub\local\secret::open($site));
+        $this->assertSame('user-groq', \local_aihub\local\secret::open($personal));
+        $this->assertStringStartsWith(\local_aihub\local\secret::MARKER, $site);
+
+        $this->set_current_version(2026102000);
+        xmldb_local_aihub_upgrade(2026102000);
+        $this->assertSame($site, get_config('local_aihub', 'gemini_key'));
+    }
+
+    /**
+     * Run from the command line on a site with no encryption key, the step writes nothing and creates no
+     * key file: the keys wait for the first use on a page of the site.
+     *
+     * @return void
+     */
+    public function test_upgrade_without_an_encryption_key_writes_nothing(): void {
+        global $CFG;
+
+        $CFG->secretdataroot = make_request_directory();
+        set_config('gemini_key', 'site-gemini', 'local_aihub');
+
+        $this->set_current_version(2026102000);
+        xmldb_local_aihub_upgrade(2026102000);
+
+        $this->assertSame('site-gemini', get_config('local_aihub', 'gemini_key'));
+        $this->assertSame([], array_diff(scandir($CFG->secretdataroot), ['.', '..']));
+    }
 }

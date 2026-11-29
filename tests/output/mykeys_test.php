@@ -245,4 +245,43 @@ final class mykeys_test extends \advanced_testcase {
         $this->assertStringNotContainsString('name="resetorder"', $html);
         $this->assertStringContainsString('name="providerorder" value=""', $html);
     }
+
+    /**
+     * Each provider shows one of three states, a key that cannot be decrypted can still be removed, and no
+     * stored value reaches the context or the page.
+     *
+     * @return void
+     */
+    public function test_three_states_and_no_value(): void {
+        global $PAGE, $OUTPUT;
+        $this->resetAfterTest();
+        if (!\core\encryption::key_exists()) {
+            \core\encryption::create_key();
+        }
+        $user = $this->getDataGenerator()->create_user();
+        $this->setUser($user);
+        keys::save_user_key(keys::PROVIDER_GEMINI, 'sealed-secret');
+        set_user_preference('local_aihub_groq_key', 'plain-secret');
+        set_user_preference('local_aihub_deepseek_key', \local_aihub\local\secret::MARKER . 'sodium:broken');
+
+        $context = (new mykeys((int) $user->id))->export_for_template($PAGE->get_renderer('core'));
+        $rows = [];
+        foreach ($context['providers'] as $row) {
+            $rows[$row['name']] = $row;
+        }
+
+        $this->assertTrue($rows['gemini']['isset']);
+        $this->assertTrue($rows['groq']['isset']);
+        $this->assertTrue($rows['deepseek']['unreadable']);
+        $this->assertFalse($rows['deepseek']['isset']);
+        $this->assertTrue($rows['deepseek']['stored']);
+        $this->assertSame(get_string('mykeys_status_unreadable', 'local_aihub'), $rows['deepseek']['statuslabel']);
+        $this->assertFalse($rows['openai']['stored']);
+
+        $html = $OUTPUT->render_from_template('local_aihub/mykeys', $context);
+        $this->assertStringNotContainsString('secret', $html);
+        $this->assertStringContainsString('name="remove_deepseek"', $html);
+        $this->assertStringNotContainsString('name="remove_openai"', $html);
+        $this->assertStringContainsString(get_string('mykeys_notice', 'local_aihub'), html_entity_decode($html, ENT_QUOTES));
+    }
 }

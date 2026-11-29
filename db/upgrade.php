@@ -46,5 +46,13 @@ function xmldb_local_aihub_upgrade(int $oldversion): bool {
         upgrade_plugin_savepoint(true, 2026072800, 'local', 'aihub');
     }
 
+    if ($oldversion < 2026112900) {
+        // Encrypt the keys stored in plain text. Run from the command line on a site that has no encryption
+        // key yet, this writes nothing (secret::can_encrypt()); the keys are then encrypted the first time a
+        // page of the site uses them.
+        \local_aihub\local\keys::migrate_legacy();
+        upgrade_plugin_savepoint(true, 2026112900, 'local', 'aihub');
+    }
+
     return true;
 }

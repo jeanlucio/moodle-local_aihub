@@ -25,6 +25,7 @@
 namespace local_aihub\output;
 
 use local_aihub\local\keys;
+use local_aihub\local\secret;
 use local_aihub\local\usage_log;
 use moodle_url;
 use renderable;
@@ -74,6 +75,7 @@ class mykeys implements renderable, templatable {
         $chosen = keys::get_user_provider_order($this->userid);
         return [
             'intro'                => get_string('mykeys_intro', 'local_aihub'),
+            'notice'               => get_string('mykeys_notice', 'local_aihub'),
             'actionurl'            => (new moodle_url('/local/aihub/mykeys.php'))->out(false),
             'sesskey'              => sesskey(),
             'savelabel'            => get_string('mykeys_save', 'local_aihub'),
@@ -149,14 +151,25 @@ class mykeys implements renderable, templatable {
 
         $rows = [];
         foreach (keys::providers() as $provider) {
-            $isset = keys::get_personal_key($provider, $this->userid) !== '';
+            // The state alone, without the value: a key that cannot be decrypted is shown as such and can still
+            // be removed, instead of passing for "not configured".
+            $state = keys::personal_key_state($provider, $this->userid);
+            $isset = $state === secret::STATE_SEALED || $state === secret::STATE_PLAIN;
+            $unreadable = $state === secret::STATE_UNREADABLE;
+            if ($unreadable) {
+                $statuslabel = get_string('mykeys_status_unreadable', 'local_aihub');
+            } else if ($isset) {
+                $statuslabel = get_string('mykeys_status_set', 'local_aihub');
+            } else {
+                $statuslabel = get_string('mykeys_status_unset', 'local_aihub');
+            }
             $rows[] = [
                 'name'        => $provider,
                 'label'       => $labels[$provider],
                 'isset'       => $isset,
-                'statuslabel' => $isset
-                    ? get_string('mykeys_status_set', 'local_aihub')
-                    : get_string('mykeys_status_unset', 'local_aihub'),
+                'unreadable'  => $unreadable,
+                'stored'      => $state !== secret::STATE_EMPTY,
+                'statuslabel' => $statuslabel,
                 'fieldkey'    => 'key_' . $provider,
                 'fieldremove' => 'remove_' . $provider,
                 'inputid'     => 'aihub-key-' . $provider,

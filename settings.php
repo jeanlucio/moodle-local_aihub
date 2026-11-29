@@ -47,6 +47,7 @@ if ($hassiteconfig) {
         1
     ));
 
+
     // A change to the site's keys, endpoint or model may be what a failing provider needed, so the
     // memory of the site's failures starts over.
     $clearhealth = 'local_aihub\local\health::clear_site';
@@ -57,38 +58,34 @@ if ($hassiteconfig) {
         get_string('settings_sitekeys_desc', 'local_aihub')
     ));
 
-    $setting = new admin_setting_configpasswordunmask(
+    $setting = new \local_aihub\admin\setting_secret(
         'local_aihub/gemini_key',
         get_string('settings_gemini_key', 'local_aihub'),
-        get_string('settings_gemini_key_desc', 'local_aihub'),
-        ''
+        get_string('settings_gemini_key_desc', 'local_aihub')
     );
     $setting->set_updatedcallback($clearhealth);
     $settings->add($setting);
 
-    $setting = new admin_setting_configpasswordunmask(
+    $setting = new \local_aihub\admin\setting_secret(
         'local_aihub/groq_key',
         get_string('settings_groq_key', 'local_aihub'),
-        get_string('settings_groq_key_desc', 'local_aihub'),
-        ''
+        get_string('settings_groq_key_desc', 'local_aihub')
     );
     $setting->set_updatedcallback($clearhealth);
     $settings->add($setting);
 
-    $setting = new admin_setting_configpasswordunmask(
+    $setting = new \local_aihub\admin\setting_secret(
         'local_aihub/deepseek_key',
         get_string('settings_deepseek_key', 'local_aihub'),
-        get_string('settings_deepseek_key_desc', 'local_aihub'),
-        ''
+        get_string('settings_deepseek_key_desc', 'local_aihub')
     );
     $setting->set_updatedcallback($clearhealth);
     $settings->add($setting);
 
-    $setting = new admin_setting_configpasswordunmask(
+    $setting = new \local_aihub\admin\setting_secret(
         'local_aihub/openai_key',
         get_string('settings_openai_key', 'local_aihub'),
-        get_string('settings_openai_key_desc', 'local_aihub'),
-        ''
+        get_string('settings_openai_key_desc', 'local_aihub')
     );
     $setting->set_updatedcallback($clearhealth);
     $settings->add($setting);

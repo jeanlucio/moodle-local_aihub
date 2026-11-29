@@ -192,7 +192,20 @@ class keys {
     }
 
     /**
-     * Returns the personal (per-user, opt-in) API key for a provider, or '' if unset.
+     * Returns the name of the preference that holds a personal key.
+     *
+     * @param string $provider One of the PROVIDER_* constants.
+     * @return string
+     */
+    public static function personal_key_name(string $provider): string {
+        return 'local_aihub_' . $provider . '_key';
+    }
+
+    /**
+     * Returns the personal (per-user, opt-in) API key for a provider, or '' if unset or unreadable.
+     *
+     * A key still stored in plain text is encrypted in place on the way, when this process can do it
+     * (secret::can_encrypt()): this is how the keys an upgrade could not migrate get migrated.
      *
      * @param string $provider One of the PROVIDER_* constants.
      * @param int|null $userid Defaults to $USER->id.
@@ -202,17 +215,51 @@ class keys {
         global $USER;
 
         $userid = $userid ?? (int) $USER->id;
-        return (string) get_user_preferences('local_aihub_' . $provider . '_key', '', $userid);
+        $name = self::personal_key_name($provider);
+        $stored = (string) get_user_preferences($name, '', $userid);
+        if (secret::is_plain($stored)) {
+            $sealed = secret::seal($stored);
+            if ($sealed !== $stored) {
+                set_user_preference($name, $sealed, $userid);
+            }
+        }
+
+        return secret::open($stored);
     }
 
     /**
-     * Returns the site-wide (admin-configured) API key for a provider, or '' if unset.
+     * Says how a personal key is stored, without changing anything.
+     *
+     * @param string $provider One of the PROVIDER_* constants.
+     * @param int|null $userid Defaults to $USER->id.
+     * @return string One of the secret::STATE_* constants.
+     */
+    public static function personal_key_state(string $provider, ?int $userid = null): string {
+        global $USER;
+
+        $userid = $userid ?? (int) $USER->id;
+        return secret::state((string) get_user_preferences(self::personal_key_name($provider), '', $userid));
+    }
+
+    /**
+     * Returns the site-wide (admin-configured) API key for a provider, or '' if unset or unreadable.
+     *
+     * A key still stored in plain text (saved before encryption, or with admin/cli/cfg.php) is encrypted
+     * in place on the way, when this process can do it.
      *
      * @param string $provider One of the PROVIDER_* constants.
      * @return string
      */
     public static function get_site_key(string $provider): string {
-        return (string) get_config('local_aihub', $provider . '_key');
+        $stored = (string) get_config('local_aihub', $provider . '_key');
+        if (secret::is_plain($stored)) {
+            $sealed = secret::seal($stored);
+            if ($sealed !== $stored) {
+                set_config($provider . '_key', $sealed, 'local_aihub');
+            }
+        }
+
+        return secret::open($stored);
     }
 
     /**
@@ -332,12 +379,12 @@ class keys {
         global $USER;
 
         $userid = $userid ?? (int) $USER->id;
-        $prefname = 'local_aihub_' . $provider . '_key';
+        $prefname = self::personal_key_name($provider);
 
         if ($key === '') {
             unset_user_preference($prefname, $userid);
         } else {
-            set_user_preference($prefname, $key, $userid);
+            set_user_preference($prefname, secret::seal($key), $userid);
         }
     }
 
@@ -376,5 +423,83 @@ class keys {
         } else {
             set_user_preference('local_aihub_openai_model', $model, $userid);
         }
+    }
+
+    /**
+     * Encrypts every key still stored in plain text: the site keys and every user's personal keys.
+     *
+     * Never destructive: a value is only replaced once secret::seal() has checked that it decrypts back to
+     * the original, and nothing is written when this process cannot encrypt (a command line on a site with
+     * no encryption key yet). The personal endpoint and model are not secrets and are left alone.
+     *
+     * @return int How many values were encrypted.
+     */
+    public static function migrate_legacy(): int {
+        global $DB;
+
+        $count = 0;
+        if (!secret::can_encrypt()) {
+            return $count;
+        }
+
+        foreach (self::providers() as $provider) {
+            $stored = (string) get_config('local_aihub', $provider . '_key');
+            if (secret::is_plain($stored)) {
+                $sealed = secret::seal($stored);
+                if ($sealed !== $stored) {
+                    set_config($provider . '_key', $sealed, 'local_aihub');
+                    $count++;
+                }
+            }
+        }
+
+        $names = array_map([self::class, 'personal_key_name'], self::providers());
+        [$insql, $params] = $DB->get_in_or_equal($names, SQL_PARAMS_NAMED);
+        $params['marker'] = $DB->sql_like_escape(secret::MARKER) . '%';
+        $rows = $DB->get_records_select(
+            'user_preferences',
+            "name $insql AND value <> '' AND " . $DB->sql_like('value', ':marker', true, true, true),
+            $params,
+            '',
+            'id, userid, name, value'
+        );
+        // One write per value: each needs its own ciphertext, and set_user_preference() also tells the
+        // user's sessions that their preferences changed.
+        foreach ($rows as $row) {
+            $sealed = secret::seal((string) $row->value);
+            if ($sealed !== $row->value) {
+                set_user_preference($row->name, $sealed, (int) $row->userid);
+                $count++;
+            }
+        }
+
+        return $count;
+    }
+
+    /**
+     * Counts the stored keys by how they are stored, for the security check.
+     *
+     * @return int[] Counts keyed by 'plain', 'sealed' and 'unreadable'. Empty values are not counted.
+     */
+    public static function storage_report(): array {
+        global $DB;
+
+        $values = [];
+        foreach (self::providers() as $provider) {
+            $values[] = (string) get_config('local_aihub', $provider . '_key');
+        }
+        $names = array_map([self::class, 'personal_key_name'], self::providers());
+        [$insql, $params] = $DB->get_in_or_equal($names);
+        $values = array_merge($values, $DB->get_fieldset_select('user_preferences', 'value', "name $insql", $params));
+
+        $report = [secret::STATE_PLAIN => 0, secret::STATE_SEALED => 0, secret::STATE_UNREADABLE => 0];
+        foreach ($values as $value) {
+            $state = secret::state((string) $value);
+            if (isset($report[$state])) {
+                $report[$state]++;
+            }
+        }
+
+        return $report;
     }
 }

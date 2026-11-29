@@ -29,7 +29,9 @@
     * replacehint string Hint explaining blank fields keep the current key
     * showhidelabel string Aria label for the show/hide toggle
     * advancedlabel string Summary label for the advanced section
-    * providers array List of provider rows (name, label, isset, statuslabel, fieldkey, fieldremove, inputid)
+    * notice string Where the keys are stored and where the prompts go
+    * providers array List of provider rows (name, label, isset, unreadable, stored, statuslabel, fieldkey,
+      fieldremove, inputid)
     * orderlabel string Heading of the provider order list
     * orderhelp string Help text above the provider order list
     * orderstatus string Whether the user is on the site's order or chose their own
@@ -60,6 +62,7 @@
     Example context (json):
     {
         "intro": "Store your own API keys to use AI features.",
+        "notice": "Your key is stored encrypted in Moodle. What you send goes to the chosen provider.",
         "actionurl": "https://example.com/local/aihub/mykeys.php",
         "sesskey": "abc123",
         "savelabel": "Save",
@@ -78,10 +81,12 @@
             "items": [{"name": "gemini", "label": "Gemini", "movetitle": "Move Gemini", "nokey": false, "nokeylabel": ""}]
         },
         "providers": [
-            {"name": "gemini", "label": "Gemini", "isset": true, "statuslabel": "Configured",
-             "fieldkey": "key_gemini", "fieldremove": "remove_gemini", "inputid": "aihub-key-gemini"},
-            {"name": "groq", "label": "Groq", "isset": false, "statuslabel": "Not configured",
-             "fieldkey": "key_groq", "fieldremove": "remove_groq", "inputid": "aihub-key-groq"}
+            {"name": "gemini", "label": "Gemini", "isset": true, "unreadable": false, "stored": true,
+             "statuslabel": "Configured", "fieldkey": "key_gemini", "fieldremove": "remove_gemini",
+             "inputid": "aihub-key-gemini"},
+            {"name": "groq", "label": "Groq", "isset": false, "unreadable": true, "stored": true,
+             "statuslabel": "Saved, but cannot be read — save it again", "fieldkey": "key_groq",
+             "fieldremove": "remove_groq", "inputid": "aihub-key-groq"}
         ],
         "openaiurl": "",
         "openaiurllabel": "OpenAI-compatible base URL",
@@ -109,6 +114,7 @@
 }}
 <div class="local-aihub-mykeys">
     <p>{{intro}}</p>
+    <div class="alert alert-info small" role="note">{{notice}}</div>
 
     <form method="post" action="{{actionurl}}">
         <input type="hidden" name="sesskey" value="{{sesskey}}">
@@ -119,9 +125,12 @@
                 {{#isset}}
                     <span class="badge bg-success ms-1">{{statuslabel}}</span>
                 {{/isset}}
-                {{^isset}}
+                {{#unreadable}}
+                    <span class="badge bg-warning text-dark ms-1">{{statuslabel}}</span>
+                {{/unreadable}}
+                {{^stored}}
                     <span class="badge bg-light text-dark border ms-1">{{statuslabel}}</span>
-                {{/isset}}
+                {{/stored}}
                 <div class="input-group">
                     <input type="password" class="form-control" id="{{inputid}}" name="{{fieldkey}}"
                         value="" autocomplete="off" spellcheck="false">
@@ -131,13 +140,13 @@
                         <i class="fa fa-eye" aria-hidden="true"></i>
                     </button>
                 </div>
-                {{#isset}}
+                {{#stored}}
                     <div class="form-check mt-1">
                         <input type="checkbox" class="form-check-input" id="{{inputid}}-remove"
                             name="{{fieldremove}}" value="1">
                         <label class="form-check-label" for="{{inputid}}-remove">{{removelabel}}</label>
                     </div>
-                {{/isset}}
+                {{/stored}}
             </div>
         {{/providers}}
 
