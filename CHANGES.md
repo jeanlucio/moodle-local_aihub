@@ -4,6 +4,33 @@ All notable changes to this plugin are documented here.
 
 ---
 
+## [v1.5.0] — 2026-11-30
+
+### Added
+- A page for administrators, linked from the personal keys setting, counts the saved personal keys
+  per provider and deletes them all, with each user's endpoint and model.
+- A security check (Site administration > Reports > Security checks) counts the keys still
+  unencrypted or that cannot be read.
+
+### Changed
+- Site and personal keys are stored encrypted with the site encryption key. The upgrade encrypts the
+  existing ones; run from the command line on a site with no encryption key yet, it leaves them for
+  the first page that uses them. A key saved under another site key, for example after a course
+  backup with users is restored on another site, shows as "saved, but cannot be used" and is not used
+  until saved again. Site keys can no longer be revealed on screen. When moving the site, take the
+  encryption key along (`secret/key` in the data directory).
+- The My AI keys page and the site key settings say where the keys are stored and where prompts go.
+- An API key with spaces, line breaks or more than 900 characters is refused with a message instead
+  of being saved; such a key could break the request header, or fail to save once encrypted.
+- Whether a teacher may use personal keys is looked up in their courses once per request instead of
+  on every AI call.
+
+### Fixed
+- On Moodle 4.5, the provider names on the My AI keys page and in the provider order list are bold
+  again.
+
+---
+
 ## [v1.4.0] — 2026-10-20
 
 ### Added
