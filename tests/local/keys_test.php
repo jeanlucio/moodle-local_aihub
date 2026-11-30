@@ -258,6 +258,8 @@ final class keys_test extends \advanced_testcase {
         $this->assertFalse(keys::personal_keys_allowed((int) $user->id));
 
         $generator->enrol_user($user->id, $generator->create_course()->id, 'editingteacher');
+        // The answer is kept for the request; the new role counts from the next one.
+        \cache::make_from_params(\cache_store::MODE_REQUEST, 'local_aihub', 'personalkeysincourse')->purge();
         $this->assertTrue(keys::personal_keys_allowed((int) $user->id));
     }
 

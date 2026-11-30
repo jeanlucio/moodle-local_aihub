@@ -199,7 +199,16 @@ class keys {
             return true;
         }
 
-        return !empty(get_user_capability_course($capability, $userid, false, '', '', 1));
+        // Looking through every course is the costly part, and this runs on every AI call and page that offers AI,
+        // so its answer is kept for the request. A role given or taken in the same request is seen on the next one.
+        $cache = \cache::make_from_params(\cache_store::MODE_REQUEST, 'local_aihub', 'personalkeysincourse');
+        $incourse = $cache->get($userid);
+        if ($incourse === false) {
+            $incourse = (int) !empty(get_user_capability_course($capability, $userid, false, '', '', 1));
+            $cache->set($userid, $incourse);
+        }
+
+        return (bool) $incourse;
     }
 
     /**

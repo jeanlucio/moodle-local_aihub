@@ -311,4 +311,30 @@ final class keys_encryption_test extends advanced_testcase {
         $this->assertSame('', keys::get_personal_key(keys::PROVIDER_GROQ, (int) $user->id));
         $this->assertSame('', keys::get_site_key(keys::PROVIDER_GEMINI));
     }
+
+    /**
+     * For a teacher whose capability comes from a course, the look through every course runs once per request;
+     * purging the request cache, as a new request starts, looks again.
+     */
+    public function test_the_course_capability_lookup_runs_once_per_request(): void {
+        global $DB;
+
+        set_config('enablepersonalkeys', 1, 'local_aihub');
+        $course = $this->getDataGenerator()->create_course();
+        $teacher = $this->getDataGenerator()->create_and_enrol($course, 'editingteacher');
+
+        $this->assertTrue(keys::personal_keys_allowed((int) $teacher->id));
+        $reads = $DB->perf_get_reads();
+        $this->assertTrue(keys::personal_keys_allowed((int) $teacher->id));
+        $cached = $DB->perf_get_reads() - $reads;
+
+        \cache::make_from_params(\cache_store::MODE_REQUEST, 'local_aihub', 'personalkeysincourse')->purge();
+        $reads = $DB->perf_get_reads();
+        $this->assertTrue(keys::personal_keys_allowed((int) $teacher->id));
+        $lookedup = $DB->perf_get_reads() - $reads;
+
+        // The system-level check underneath may read once either way; the look through the courses only runs again
+        // after the purge.
+        $this->assertGreaterThan($cached, $lookedup);
+    }
 }
