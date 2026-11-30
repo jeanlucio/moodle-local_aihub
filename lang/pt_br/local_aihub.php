@@ -41,6 +41,7 @@ $string['enablepersonalkeys_desc'] = 'Permite que usuários com a capacidade gua
 $string['endpointblocked'] = 'O endpoint deve ser um endereço HTTPS que resolva para um IP público. http simples, localhost e redes privadas não são permitidos.';
 $string['endpointinvalid'] = 'O endpoint não é um endereço web válido. Use um nome de domínio, não um endereço IP entre colchetes.';
 $string['event_personal_keys_purged'] = 'Chaves de IA pessoais apagadas';
+$string['keyinvalid'] = 'Uma chave de API só pode ter letras, números e símbolos, sem espaços nem quebras de linha, e no máximo {$a} caracteres. Nada foi salvo.';
 $string['keysource_personal'] = 'Sua chave';
 $string['keysource_site'] = 'Chave do site';
 $string['mykeys'] = 'Minhas chaves de IA';

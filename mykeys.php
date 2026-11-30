@@ -57,6 +57,19 @@ if (data_submitted() && confirm_sesskey()) {
     // of failures starts over. Saving the form as it was does not touch it.
     $changed = false;
 
+    // Every typed key is checked before anything is written, so a refused one leaves the saved keys as they were.
+    foreach (keys::providers() as $provider) {
+        $typed = optional_param('key_' . $provider, '', PARAM_RAW_TRIMMED);
+        if ($typed !== '' && !optional_param('remove_' . $provider, 0, PARAM_BOOL) && !keys::is_valid_key($typed)) {
+            redirect(
+                $url,
+                get_string('keyinvalid', 'local_aihub', keys::MAX_KEY_LENGTH),
+                null,
+                \core\output\notification::NOTIFY_ERROR
+            );
+        }
+    }
+
     foreach (keys::providers() as $provider) {
         if (optional_param('remove_' . $provider, 0, PARAM_BOOL)) {
             keys::save_user_key($provider, '', $userid);

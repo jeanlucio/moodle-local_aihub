@@ -51,6 +51,14 @@ class keys {
     /** @var string OpenAI-compatible provider identifier. */
     const PROVIDER_OPENAI = 'openai';
 
+    /**
+     * @var int Longest API key accepted.
+     *
+     * A key is stored sealed, which makes it about a third longer, in user_preferences.value (1333 characters): above
+     * 947 characters the sealed value no longer fits and the write fails. 900 leaves a margin and still takes long tokens.
+     */
+    public const MAX_KEY_LENGTH = 900;
+
     /** @var string[] The personal preferences that only make sense next to a key, removed with the keys. */
     public const PERSONAL_COMPANIONS = ['local_aihub_openai_url', 'local_aihub_openai_model'];
 
@@ -195,6 +203,19 @@ class keys {
     }
 
     /**
+     * Tells whether a value can be an API key.
+     *
+     * A key goes into an HTTP header line as it is, so it may only hold visible ASCII characters: a space, a line
+     * break or another control character could break the header or add one. Provider keys never need anything else.
+     *
+     * @param string $key The key.
+     * @return bool
+     */
+    public static function is_valid_key(string $key): bool {
+        return (bool) preg_match('/^[\x21-\x7E]{1,' . self::MAX_KEY_LENGTH . '}$/', $key);
+    }
+
+    /**
      * Returns the name of the preference that holds a personal key.
      *
      * @param string $provider One of the PROVIDER_* constants.
@@ -227,7 +248,9 @@ class keys {
             }
         }
 
-        return secret::open($stored);
+        // A value that is not a valid key never reaches a request, whatever route stored it.
+        $key = secret::open($stored);
+        return $key === '' || self::is_valid_key($key) ? $key : '';
     }
 
     /**
@@ -262,7 +285,9 @@ class keys {
             }
         }
 
-        return secret::open($stored);
+        // A value that is not a valid key (one set with admin/cli/cfg.php, say) never reaches a request.
+        $key = secret::open($stored);
+        return $key === '' || self::is_valid_key($key) ? $key : '';
     }
 
     /**

@@ -48,6 +48,9 @@ class setting_secret extends \admin_setting_encryptedpassword {
      */
     public function write_setting($data) {
         $data = trim((string) $data);
+        if ($data !== '' && !\local_aihub\local\keys::is_valid_key($data)) {
+            return get_string('keyinvalid', 'local_aihub', \local_aihub\local\keys::MAX_KEY_LENGTH);
+        }
         $savedata = $data === '' ? '' : secret::seal($data);
 
         return $this->config_write($this->name, $savedata) ? '' : get_string('errorsetting', 'admin');

@@ -259,4 +259,56 @@ final class keys_encryption_test extends advanced_testcase {
         $this->assertCount(0, $sink->get_events());
         $sink->close();
     }
+
+    /**
+     * Only visible ASCII characters, up to the length a sealed value still fits in, make a key.
+     *
+     * @dataProvider key_validity_provider
+     * @param string $key The candidate key.
+     * @param bool $valid Whether it is accepted.
+     */
+    public function test_is_valid_key(string $key, bool $valid): void {
+        $this->assertSame($valid, keys::is_valid_key($key));
+    }
+
+    /**
+     * Candidate keys and whether each one is accepted.
+     *
+     * @return array
+     */
+    public static function key_validity_provider(): array {
+        return [
+            'a real-looking key' => ['sk-proj-Ab12_cd-34.ef', true],
+            'the longest accepted' => [str_repeat('a', keys::MAX_KEY_LENGTH), true],
+            'one character too long' => [str_repeat('a', keys::MAX_KEY_LENGTH + 1), false],
+            'empty' => ['', false],
+            'a space inside' => ['sk abc', false],
+            'a line break' => ["sk-abc\r\nX-Injected: 1", false],
+            'a tab' => ["sk-abc\tdef", false],
+            'a non-ASCII letter' => ['sk-ação', false],
+        ];
+    }
+
+    /**
+     * The longest accepted key still fits in the preference column once sealed.
+     */
+    public function test_the_longest_key_fits_once_sealed(): void {
+        $user = $this->getDataGenerator()->create_user();
+
+        keys::save_user_key(keys::PROVIDER_OPENAI, str_repeat('k', keys::MAX_KEY_LENGTH), (int) $user->id);
+
+        $this->assertSame(str_repeat('k', keys::MAX_KEY_LENGTH), keys::get_personal_key(keys::PROVIDER_OPENAI, (int) $user->id));
+    }
+
+    /**
+     * A stored value that is not a valid key, set by another route than the form, never reaches a request.
+     */
+    public function test_an_invalid_stored_key_is_not_used(): void {
+        $user = $this->getDataGenerator()->create_user();
+        set_user_preference('local_aihub_groq_key', "gsk-abc\r\nX-Injected: 1", $user->id);
+        set_config('gemini_key', 'has a space', 'local_aihub');
+
+        $this->assertSame('', keys::get_personal_key(keys::PROVIDER_GROQ, (int) $user->id));
+        $this->assertSame('', keys::get_site_key(keys::PROVIDER_GEMINI));
+    }
 }

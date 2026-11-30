@@ -41,6 +41,7 @@ $string['enablepersonalkeys_desc'] = 'Allow users with the capability to store t
 $string['endpointblocked'] = 'The endpoint must be an HTTPS address that resolves to a public IP. Plain http, localhost and private networks are not allowed.';
 $string['endpointinvalid'] = 'The endpoint is not a valid web address. Use a host name, not an IP address in brackets.';
 $string['event_personal_keys_purged'] = 'Personal AI keys deleted';
+$string['keyinvalid'] = 'An API key can only contain letters, digits and symbols, with no spaces or line breaks, and be at most {$a} characters long. Nothing was saved.';
 $string['keysource_personal'] = 'Your key';
 $string['keysource_site'] = 'Site key';
 $string['mykeys'] = 'My AI keys';
