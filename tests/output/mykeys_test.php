@@ -284,4 +284,29 @@ final class mykeys_test extends \advanced_testcase {
         $this->assertStringNotContainsString('name="remove_openai"', $html);
         $this->assertStringContainsString(get_string('mykeys_notice', 'local_aihub'), html_entity_decode($html, ENT_QUOTES));
     }
+
+    /**
+     * A key that is saved but cannot be used shows the warning, not "Configured", and can be removed.
+     *
+     * @return void
+     */
+    public function test_an_unusable_key_shows_the_warning(): void {
+        global $PAGE, $OUTPUT;
+        $this->resetAfterTest();
+        $user = $this->getDataGenerator()->create_user();
+        $this->setUser($user);
+        set_user_preference('local_aihub_groq_key', 'gsk-ação');
+
+        $context = (new mykeys((int) $user->id))->export_for_template($PAGE->get_renderer('core'));
+        $rows = [];
+        foreach ($context['providers'] as $row) {
+            $rows[$row['name']] = $row;
+        }
+
+        $this->assertTrue($rows['groq']['unreadable']);
+        $this->assertFalse($rows['groq']['isset']);
+        $html = $OUTPUT->render_from_template('local_aihub/mykeys', $context);
+        $this->assertStringContainsString(get_string('mykeys_status_unreadable', 'local_aihub'), $html);
+        $this->assertStringContainsString('name="remove_groq"', $html);
+    }
 }

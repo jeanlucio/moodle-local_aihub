@@ -292,4 +292,19 @@ final class keys_encryption_test extends advanced_testcase {
         // after the purge.
         $this->assertGreaterThan($cached, $lookedup);
     }
+
+    /**
+     * A stored value that is not a valid key is reported as unreadable, not configured, whether it is in plain
+     * text or sealed, since it is never used.
+     */
+    public function test_an_invalid_stored_key_is_reported_as_unreadable(): void {
+        $user = $this->getDataGenerator()->create_user();
+        set_user_preference('local_aihub_groq_key', 'gsk-ação', $user->id);
+        set_user_preference('local_aihub_gemini_key', secret::seal('has a space'), $user->id);
+        keys::save_user_key(keys::PROVIDER_OPENAI, 'sk-valid', (int) $user->id);
+
+        $this->assertSame(secret::STATE_UNREADABLE, keys::personal_key_state(keys::PROVIDER_GROQ, (int) $user->id));
+        $this->assertSame(secret::STATE_UNREADABLE, keys::personal_key_state(keys::PROVIDER_GEMINI, (int) $user->id));
+        $this->assertSame(secret::STATE_SEALED, keys::personal_key_state(keys::PROVIDER_OPENAI, (int) $user->id));
+    }
 }

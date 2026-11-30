@@ -265,6 +265,10 @@ class keys {
     /**
      * Says how a personal key is stored, without changing anything.
      *
+     * A stored value that opens but is not a valid key (set by another route than the form) is reported as
+     * unreadable too: get_personal_key() never uses it, so showing it as configured would hide why AI does not
+     * work, and the user can remove it or save it again.
+     *
      * @param string $provider One of the PROVIDER_* constants.
      * @param int|null $userid Defaults to $USER->id.
      * @return string One of the secret::STATE_* constants.
@@ -273,7 +277,14 @@ class keys {
         global $USER;
 
         $userid = $userid ?? (int) $USER->id;
-        return secret::state((string) get_user_preferences(self::personal_key_name($provider), '', $userid));
+        $stored = (string) get_user_preferences(self::personal_key_name($provider), '', $userid);
+        $state = secret::state($stored);
+        $usable = $state === secret::STATE_SEALED || $state === secret::STATE_PLAIN;
+        if ($usable && !self::is_valid_key(secret::open($stored))) {
+            return secret::STATE_UNREADABLE;
+        }
+
+        return $state;
     }
 
     /**
