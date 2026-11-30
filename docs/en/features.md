@@ -11,4 +11,6 @@
 * 📊 **Administrator usage report:** every provider call served by the **site keys**, across all users, with **failures-only** and **successes-only** filters and **CSV / Excel** download — gated by `local/aihub:viewusage`.
 * 🛡️ **SSRF guard:** the configurable OpenAI-compatible endpoint is forced to HTTPS, with loopback / link-local / private ranges blocked and DNS A/AAAA anti-rebinding.
 * 🧾 **Usage log + retention task:** one row per **provider call**, not per request (user, requesting component, what was generated, provider, model, key tier, outcome and — when it failed — the provider's own reason), and a scheduled task that purges logs past a configurable retention. A request that falls through to another provider therefore leaves a row for each, so a key that never works cannot hide behind whichever one answers.
+* 🔐 **Encrypted keys:** site and personal keys are stored encrypted with the site encryption key; the upgrade encrypts the existing ones, a key that cannot be read shows as such and can be saved again, and a security check reports keys still unencrypted or unreadable.
+* 🗑️ **Delete every saved personal key:** a page for the administrator counts the saved personal keys per provider and deletes them all after a confirmation.
 * 🔒 **Privacy API:** provider for the usage log and personal preferences, with the four external destinations declared.
