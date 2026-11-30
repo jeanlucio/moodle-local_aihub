@@ -133,51 +133,6 @@ final class keys_encryption_test extends advanced_testcase {
     }
 
     /**
-     * The migration seals every plain key, site and personal, counts them, and repeats as a no-op. The
-     * endpoint, the model, the provider order and other plugins' preferences are left alone.
-     */
-    public function test_migrate_legacy(): void {
-        $user = $this->getDataGenerator()->create_user();
-        $other = $this->getDataGenerator()->create_user();
-        set_config('gemini_key', 'site-gemini', 'local_aihub');
-        set_config('groq_key', '', 'local_aihub');
-        set_user_preference('local_aihub_gemini_key', 'user-gemini', $user->id);
-        set_user_preference('local_aihub_openai_key', 'other-openai', $other->id);
-        set_user_preference('local_aihub_deepseek_key', secret::MARKER . 'sodium:broken', $other->id);
-        set_user_preference('local_aihub_openai_url', 'https://example.com/v1', $user->id);
-        set_user_preference('local_aihub_openai_model', 'model-x', $user->id);
-        set_user_preference('local_aihub_providerorder', 'groq,gemini', $user->id);
-        set_user_preference('block_playerhud_gemini_key', 'not-ours', $user->id);
-
-        $this->assertSame(3, keys::migrate_legacy());
-        $this->assertSame(0, keys::migrate_legacy());
-
-        $this->assertSame('site-gemini', secret::open(get_config('local_aihub', 'gemini_key')));
-        $this->assertSame('', get_config('local_aihub', 'groq_key'));
-        $this->assertSame('user-gemini', secret::open($this->stored_preference((int) $user->id, 'local_aihub_gemini_key')));
-        $this->assertSame('other-openai', secret::open($this->stored_preference((int) $other->id, 'local_aihub_openai_key')));
-        $this->assertSame(secret::MARKER . 'sodium:broken', $this->stored_preference((int) $other->id, 'local_aihub_deepseek_key'));
-        $this->assertSame('https://example.com/v1', $this->stored_preference((int) $user->id, 'local_aihub_openai_url'));
-        $this->assertSame('model-x', $this->stored_preference((int) $user->id, 'local_aihub_openai_model'));
-        $this->assertSame('groq,gemini', $this->stored_preference((int) $user->id, 'local_aihub_providerorder'));
-        $this->assertSame('not-ours', $this->stored_preference((int) $user->id, 'block_playerhud_gemini_key'));
-    }
-
-    /**
-     * On a command line with no encryption key, the migration writes nothing.
-     */
-    public function test_migrate_legacy_without_an_encryption_key_writes_nothing(): void {
-        $user = $this->getDataGenerator()->create_user();
-        set_config('gemini_key', 'site-gemini', 'local_aihub');
-        set_user_preference('local_aihub_gemini_key', 'user-gemini', $user->id);
-        $this->without_key();
-
-        $this->assertSame(0, keys::migrate_legacy());
-        $this->assertSame('site-gemini', get_config('local_aihub', 'gemini_key'));
-        $this->assertSame('user-gemini', $this->stored_preference((int) $user->id, 'local_aihub_gemini_key'));
-    }
-
-    /**
      * The storage report counts site and personal keys by state, and ignores empty values and other
      * preferences.
      */

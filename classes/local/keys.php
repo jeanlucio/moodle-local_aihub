@@ -463,57 +463,6 @@ class keys {
     }
 
     /**
-     * Encrypts every key still stored in plain text: the site keys and every user's personal keys.
-     *
-     * Never destructive: a value is only replaced once secret::seal() has checked that it decrypts back to
-     * the original, and nothing is written when this process cannot encrypt (a command line on a site with
-     * no encryption key yet). The personal endpoint and model are not secrets and are left alone.
-     *
-     * @return int How many values were encrypted.
-     */
-    public static function migrate_legacy(): int {
-        global $DB;
-
-        $count = 0;
-        if (!secret::can_encrypt()) {
-            return $count;
-        }
-
-        foreach (self::providers() as $provider) {
-            $stored = (string) get_config('local_aihub', $provider . '_key');
-            if (secret::is_plain($stored)) {
-                $sealed = secret::seal($stored);
-                if ($sealed !== $stored) {
-                    set_config($provider . '_key', $sealed, 'local_aihub');
-                    $count++;
-                }
-            }
-        }
-
-        $names = array_map([self::class, 'personal_key_name'], self::providers());
-        [$insql, $params] = $DB->get_in_or_equal($names, SQL_PARAMS_NAMED);
-        $params['marker'] = $DB->sql_like_escape(secret::MARKER) . '%';
-        $rows = $DB->get_records_select(
-            'user_preferences',
-            "name $insql AND value <> '' AND " . $DB->sql_like('value', ':marker', true, true, true),
-            $params,
-            '',
-            'id, userid, name, value'
-        );
-        // One write per value: each needs its own ciphertext, and set_user_preference() also tells the
-        // user's sessions that their preferences changed.
-        foreach ($rows as $row) {
-            $sealed = secret::seal((string) $row->value);
-            if ($sealed !== $row->value) {
-                set_user_preference($row->name, $sealed, (int) $row->userid);
-                $count++;
-            }
-        }
-
-        return $count;
-    }
-
-    /**
      * Counts the stored keys by how they are stored, for the security check.
      *
      * @return int[] Counts keyed by 'plain', 'sealed' and 'unreadable'. Empty values are not counted.

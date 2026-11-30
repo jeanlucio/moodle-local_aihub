@@ -17,6 +17,7 @@
 namespace local_aihub;
 
 use advanced_testcase;
+use local_aihub\local\secret;
 use xmldb_table;
 
 /**
@@ -32,6 +33,8 @@ use xmldb_table;
  * @copyright  2026 Jean Lúcio
  * @license    https://www.gnu.org/copyleft/gpl.html GNU GPL v3 or later
  * @covers ::xmldb_local_aihub_upgrade
+ * @covers ::local_aihub_upgrade_seal_keys
+ * @covers ::local_aihub_upgrade_seal_v1
  */
 final class db_upgrade_test extends advanced_testcase {
     /** @var string The table the upgrade steps operate on. */
@@ -209,5 +212,68 @@ final class db_upgrade_test extends advanced_testcase {
 
         $this->assertSame('site-gemini', get_config('local_aihub', 'gemini_key'));
         $this->assertSame([], array_diff(scandir($CFG->secretdataroot), ['.', '..']));
+    }
+
+    /**
+     * Reads a preference straight from the database, past every cache.
+     *
+     * @param int $userid The user.
+     * @param string $name The preference.
+     * @return string The stored value, '' when absent.
+     */
+    private function stored_preference(int $userid, string $name): string {
+        global $DB;
+
+        return (string) $DB->get_field('user_preferences', 'value', ['userid' => $userid, 'name' => $name]);
+    }
+
+    /**
+     * The migration seals every plain key, site and personal, counts them, and repeats as a no-op. The
+     * endpoint, the model, the provider order and other plugins' preferences are left alone.
+     */
+    public function test_seal_keys(): void {
+        if (!\core\encryption::key_exists()) {
+            \core\encryption::create_key();
+        }
+        $user = $this->getDataGenerator()->create_user();
+        $other = $this->getDataGenerator()->create_user();
+        set_config('gemini_key', 'site-gemini', 'local_aihub');
+        set_config('groq_key', '', 'local_aihub');
+        set_user_preference('local_aihub_gemini_key', 'user-gemini', $user->id);
+        set_user_preference('local_aihub_openai_key', 'other-openai', $other->id);
+        set_user_preference('local_aihub_deepseek_key', secret::MARKER . 'sodium:broken', $other->id);
+        set_user_preference('local_aihub_openai_url', 'https://example.com/v1', $user->id);
+        set_user_preference('local_aihub_openai_model', 'model-x', $user->id);
+        set_user_preference('local_aihub_providerorder', 'groq,gemini', $user->id);
+        set_user_preference('block_playerhud_gemini_key', 'not-ours', $user->id);
+
+        $this->assertSame(3, local_aihub_upgrade_seal_keys());
+        $this->assertSame(0, local_aihub_upgrade_seal_keys());
+
+        $this->assertSame('site-gemini', secret::open(get_config('local_aihub', 'gemini_key')));
+        $this->assertSame('', get_config('local_aihub', 'groq_key'));
+        $this->assertSame('user-gemini', secret::open($this->stored_preference((int) $user->id, 'local_aihub_gemini_key')));
+        $this->assertSame('other-openai', secret::open($this->stored_preference((int) $other->id, 'local_aihub_openai_key')));
+        $this->assertSame(secret::MARKER . 'sodium:broken', $this->stored_preference((int) $other->id, 'local_aihub_deepseek_key'));
+        $this->assertSame('https://example.com/v1', $this->stored_preference((int) $user->id, 'local_aihub_openai_url'));
+        $this->assertSame('model-x', $this->stored_preference((int) $user->id, 'local_aihub_openai_model'));
+        $this->assertSame('groq,gemini', $this->stored_preference((int) $user->id, 'local_aihub_providerorder'));
+        $this->assertSame('not-ours', $this->stored_preference((int) $user->id, 'block_playerhud_gemini_key'));
+    }
+
+    /**
+     * On a command line with no encryption key, the migration writes nothing.
+     */
+    public function test_seal_keys_without_an_encryption_key_writes_nothing(): void {
+        global $CFG;
+
+        $user = $this->getDataGenerator()->create_user();
+        set_config('gemini_key', 'site-gemini', 'local_aihub');
+        set_user_preference('local_aihub_gemini_key', 'user-gemini', $user->id);
+        $CFG->secretdataroot = make_request_directory();
+
+        $this->assertSame(0, local_aihub_upgrade_seal_keys());
+        $this->assertSame('site-gemini', get_config('local_aihub', 'gemini_key'));
+        $this->assertSame('user-gemini', $this->stored_preference((int) $user->id, 'local_aihub_gemini_key'));
     }
 }
