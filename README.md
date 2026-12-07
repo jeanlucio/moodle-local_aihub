@@ -21,7 +21,7 @@
 
 **AI Hub** is a small **BYOK (bring your own key)** broker for Moodle. It lets the institution's own plugins generate text through shared AI API keys — Gemini, Groq, DeepSeek or any OpenAI-compatible endpoint — without each plugin reimplementing the HTTP transport, the SSRF guard, the provider ladder or a key store.
 
-It is a **service plugin for developers**: it exposes a one-call PHP facade that any sibling plugin consumes with a `class_exists()` guard. It also gives administrators a place to store site keys, lets users bring their own personal key (opt-in), and reports how the site keys are being used.
+It is a **service plugin for developers**: it exposes a one-call PHP facade that any sibling plugin consumes with a `class_exists()` guard. The hub does not know which course a request comes from, so the consumer must check the course's "Enable AI tools" setting before calling it (see *How consumers use it* in the documentation). It also gives administrators a place to store site keys, lets users bring their own personal key (opt-in), and reports how the site keys are being used.
 
 📚 **[Full documentation](https://jeanlucio.github.io/moodle-local_aihub/)** — features, the developer facade, the BYOK key-resolution ladder, usage guide, the full test suite, and security & third-party disclosure details.
 
@@ -92,7 +92,7 @@ Maintained by [Jean Lúcio](https://github.com/jeanlucio).
 
 A **Central de IA** é um pequeno intermediário **BYOK (traga sua própria chave)** para o Moodle. Ela permite que os plugins da própria instituição gerem texto através de chaves de API de IA compartilhadas — Gemini, Groq, DeepSeek ou qualquer endpoint compatível com OpenAI — sem que cada plugin reimplemente o transporte HTTP, o guard de SSRF, a escada de provedores ou um armazenamento de chaves.
 
-É um **plugin de serviço para desenvolvedores**: expõe uma fachada PHP de uma chamada que qualquer plugin irmão consome com um guard `class_exists()`. Também dá ao administrador um lugar para guardar chaves de site, permite que o usuário traga sua chave pessoal (opt-in) e relata como as chaves do site estão sendo usadas.
+É um **plugin de serviço para desenvolvedores**: expõe uma fachada PHP de uma chamada que qualquer plugin irmão consome com um guard `class_exists()`. O hub não sabe de que curso vem um pedido, então o consumidor deve conferir a opção "Ativar ferramentas de IA" do curso antes de chamá-lo (veja *Como os consumidores usam* na documentação). Também dá ao administrador um lugar para guardar chaves de site, permite que o usuário traga sua chave pessoal (opt-in) e relata como as chaves do site estão sendo usadas.
 
 📚 **[Documentação completa](https://jeanlucio.github.io/moodle-local_aihub/pt.html)** — funcionalidades, a fachada para desenvolvedores, a escada de resolução de chave BYOK, guia de uso, a suíte completa de testes, e detalhes de segurança e divulgação a terceiros.
 

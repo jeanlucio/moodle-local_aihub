@@ -3,8 +3,11 @@
 Um plugin irmão consome o hub através de um guard em runtime e mantém o próprio fallback para `core_ai`:
 
 ```php
-// Disponibilidade: chaves do hub primeiro, depois o fallback core_ai do consumidor.
-public static function has_ai(): bool {
+// Disponibilidade: a opção do próprio curso primeiro, depois as chaves do hub, depois o fallback core_ai.
+public static function has_ai(\context $context): bool {
+    if (!self::enabled_in_context($context)) {
+        return false;                      // "Ativar ferramentas de IA" está desligada no curso
+    }
     if (class_exists(\local_aihub\ai::class) && \local_aihub\ai::is_available()) {
         return true;                       // BYOK via hub
     }
@@ -23,6 +26,16 @@ if ($result['success']) {
     // $result['data'] é texto CRU e não-confiável — valide e passe por format_text().
 }
 ```
+
+**O hub não sabe de que curso vem um pedido**, então não tem como respeitar um curso com a opção
+"Ativar ferramentas de IA" desligada (Moodle 5.1+). Essa checagem cabe ao consumidor, uma vez, antes
+de escolher a fonte, e vale para o hub tanto quanto para o `core_ai`: a opção diz se o curso aceita
+ferramentas de IA, venham de onde vierem. Pergunte ao core com
+`\core_ai\manager::is_action_enabled_in_context($context, \core_ai\aiactions\generate_text::class)`
+no contexto do curso ou da atividade, protegido com `method_exists()` (o método não existe no
+Moodle 4.5, onde a resposta é sim). Confira tanto onde o botão de IA aparece quanto onde o pedido é
+enviado, já que um web service pode ser chamado direto. Uma página que só funciona no contexto do
+sistema não precisa da checagem: ali o método sempre responde sim.
 
 O texto devolvido é **cru e não-confiável**: valide sua estrutura e passe por `format_text()` antes de exibir ou persistir.
 
