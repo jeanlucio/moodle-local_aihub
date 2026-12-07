@@ -6,7 +6,7 @@ A sibling plugin consumes the hub through a runtime guard and keeps its own `cor
 // Availability: the course's own switch first, then hub keys, then the consumer's core_ai fallback.
 public static function has_ai(\context $context): bool {
     if (!self::enabled_in_context($context)) {
-        return false;                      // "Enable AI tools" is off in this course
+        return false;                      // "Allow AI tools for this course" is off
     }
     if (class_exists(\local_aihub\ai::class) && \local_aihub\ai::is_available()) {
         return true;                       // BYOK via the hub
@@ -28,7 +28,7 @@ if ($result['success']) {
 ```
 
 **The hub does not know which course a request comes from**, so it cannot honour a course whose
-"Enable AI tools" setting is off (Moodle 5.1+). That check belongs to the consumer, once, before it
+"Allow AI tools for this course" setting is off (Moodle 5.1+). That check belongs to the consumer, once, before it
 chooses a source, and it covers the hub as well as `core_ai`: the setting says whether the course
 accepts AI tools at all, whoever provides them. Ask core with
 `\core_ai\manager::is_action_enabled_in_context($context, \core_ai\aiactions\generate_text::class)`
